@@ -6,16 +6,16 @@
 
 A pink mochi fishing game for the make.fun best-fishing-game competition.
 
-NUOMICI FISHING · DUSK ON THE LAKE — the little pink mochi boat drifts on a
+NUOMICI FISHING · DUSK ON THE LAKE — the big pink mochi boat drifts on a
 dusk lake: cast the line, watch for the bite, fight the fish on the tension
 bar, and land it for the day's catch log and shop.
 
 <!-- Gameplay -->
 - Cast with Space / C or click the water; when the bobber dips and "!" pops, press Space / click to hook.
 - Fight: hold Space / mouse to reel (tension rises), let go to slacken. Keep the needle in PERFECT, flirt with DANGER — hold it too long and the line snaps; too slack for 1.2 s and the fish slips off. Rare fish dart left/right: follow with A / D or arrow keys.
-- 10 fish in the Codex (Common → Legendary), each with its own look, weight and price; first catch unlocks its entry.
+- 24 fish in the Codex (6 Common / 6 Uncommon / 5 Rare / 4 Epic / 3 Legendary), each with its own look, weight and price; first catch unlocks its entry.
 - Mochi bait: Plain (steady), Black Sesame (+rare), Matcha (++rare). Rods: Bamboo → Cherry Blossom $60 → Mochi Master $150. Buy in the Shop with the day's earnings.
-- Today's Catch panel logs every fish, the day's total value, and the next gear you can afford. P pause, R new day, M mute, 1/2/3 bait, L/X/B panels.
+- Today's Catch panel logs every fish, the day's total value, and the next gear you can afford. P pause, R new day, M mute, 1/2/3 to switch bait, L/X/B panels.
 
 - Play: `node serve.ts`, then open http://localhost:8080
 - Screenshots: staged from real gameplay (1280×720)
