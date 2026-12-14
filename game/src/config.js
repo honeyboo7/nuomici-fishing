@@ -28,6 +28,14 @@ export const ESCAPE_LIMIT = 1.2;
 
 export const START_MONEY = 20;
 
+// Golden Hour: every 5th catch of the day opens a 30-second window where
+// rare fish rise (Rare+ bite weights double) and catches pay +50% bonus.
+// Deterministic on purpose: the same play always opens it at the same catch.
+export const GOLDEN_EVERY_CATCHES = 5;
+export const GOLDEN_DURATION = 30;
+// Catch streak milestones: consecutive catches pay a small trophy bonus.
+export const STREAK_BONUSES = { 3: 5, 5: 10, 8: 15, 12: 25 };
+
 export const PALETTE = {
   skyTop: '#2b1a4e',
   skyMid: '#7a3b6e',

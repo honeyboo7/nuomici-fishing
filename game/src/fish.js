@@ -1,5 +1,5 @@
-// Nuomici Fishing — the fish: 24 species in 5 rarity tiers (6 Common /
-// 6 Uncommon / 5 Rare / 4 Epic / 3 Legendary), prices, looks and how
+// Nuomici Fishing — the fish: 36 species in 5 rarity tiers (8 Common /
+// 8 Uncommon / 8 Rare / 7 Epic / 5 Legendary), prices, looks and how
 // hard each one fights. One job: everything a fish is, and which fish bites.
 export const RARITIES = ['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary'];
 
@@ -40,6 +40,18 @@ export const SPECIES = [
   { id: 'phantom-koi', name: 'Phantom Koi', rarity: 'Epic', price: 82, weightMin: 1.1, weightMax: 3.0, size: 1.5, body: '#ddd6fe', belly: '#f5f3ff', fin: '#7c3aed', shape: 'koi', struggle: 1.95, mark: 'spots', note: 'Seen only in lantern light.' },
   { id: 'moonlit-leviathan', name: 'Moonlit Leviathan', rarity: 'Legendary', price: 170, weightMin: 2.5, weightMax: 6.0, size: 1.95, body: '#818cf8', belly: '#e0e7ff', fin: '#4338ca', shape: 'catfish', struggle: 2.5, mark: 'sparkle', note: 'The deep lake breathing.' },
   { id: 'starfall-serpent', name: 'Starfall Serpent', rarity: 'Legendary', price: 190, weightMin: 2.0, weightMax: 5.5, size: 2.0, body: '#f472b6', belly: '#fce7f3', fin: '#facc15', shape: 'dragon', struggle: 2.6, mark: 'sparkle', note: 'Falls once a summer.' },
+  { id: 'pebble-goby', name: 'Pebble Goby', rarity: 'Common', price: 4, weightMin: 0.1, weightMax: 0.5, size: 0.7, body: '#d6c7b2', belly: '#f5efe4', fin: '#8a6d4b', shape: 'minnow', struggle: 0.5, mark: 'spots', note: 'Camouflaged on the stones.' },
+  { id: 'mint-sardine', name: 'Mint Sardine', rarity: 'Common', price: 6, weightMin: 0.2, weightMax: 0.8, size: 0.85, body: '#6ee7b7', belly: '#ecfdf5', fin: '#047857', shape: 'minnow', struggle: 0.6, mark: 'bands', note: 'Fresh as crushed mint.' },
+  { id: 'velvet-betta', name: 'Velvet Betta', rarity: 'Uncommon', price: 14, weightMin: 0.2, weightMax: 0.7, size: 0.9, body: '#e11d78', belly: '#fce7f3', fin: '#7e22ce', shape: 'bluegill', struggle: 0.95, mark: 'sparkle', note: 'Fins like evening velvet.' },
+  { id: 'copper-minnow', name: 'Copper Minnow', rarity: 'Uncommon', price: 17, weightMin: 0.4, weightMax: 1.1, size: 0.95, body: '#d97742', belly: '#ffedd5', fin: '#7c2d12', shape: 'carp', struggle: 1.0, mark: 'spots', note: 'Polished by the current.' },
+  { id: 'opal-herring', name: 'Opal Herring', rarity: 'Rare', price: 33, weightMin: 0.6, weightMax: 1.8, size: 1.15, body: '#fbcfe8', belly: '#ffffff', fin: '#38bdf8', shape: 'minnow', struggle: 1.35, mark: 'sparkle', note: 'Shifts colour as it turns.' },
+  { id: 'jade-sturgeon', name: 'Jade Sturgeon', rarity: 'Rare', price: 40, weightMin: 1.4, weightMax: 3.6, size: 1.55, body: '#10b981', belly: '#d1fae5', fin: '#065f46', shape: 'catfish', struggle: 1.55, mark: 'bands', note: 'Old jade from the deep bed.' },
+  { id: 'ruby-snapper', name: 'Ruby Snapper', rarity: 'Rare', price: 44, weightMin: 0.9, weightMax: 2.6, size: 1.3, body: '#ef4444', belly: '#fee2e2', fin: '#991b1b', shape: 'perch', struggle: 1.55, mark: 'spots', note: 'A red jewel with teeth.' },
+  { id: 'comet-gar', name: 'Comet Gar', rarity: 'Epic', price: 72, weightMin: 1.0, weightMax: 3.0, size: 1.6, body: '#facc15', belly: '#fef9c3', fin: '#ea580c', shape: 'trout', struggle: 1.85, mark: 'sparkle', note: 'Streaks like a falling star.' },
+  { id: 'velvet-moray', name: 'Velvet Moray', rarity: 'Epic', price: 88, weightMin: 1.2, weightMax: 3.4, size: 1.75, body: '#6d28d9', belly: '#ede9fe', fin: '#db2777', shape: 'eel', struggle: 2.0, mark: 'spots', note: 'Purple ribbon, sharp grin.' },
+  { id: 'prism-angler', name: 'Prism Angler', rarity: 'Epic', price: 96, weightMin: 0.8, weightMax: 2.2, size: 1.25, body: '#22d3ee', belly: '#ecfeff', fin: '#e879f9', shape: 'puffer', struggle: 2.05, mark: 'sparkle', note: 'Its lure splits the light.' },
+  { id: 'sunrise-serpent', name: 'Sunrise Serpent', rarity: 'Legendary', price: 205, weightMin: 2.2, weightMax: 5.8, size: 2.0, body: '#fb923c', belly: '#ffedd5', fin: '#dc2626', shape: 'dragon', struggle: 2.65, mark: 'bands', note: 'Dawn, coiled and swimming.' },
+  { id: 'gilded-dragon', name: 'Gilded Dragon', rarity: 'Legendary', price: 225, weightMin: 2.4, weightMax: 6.2, size: 2.05, body: '#eab308', belly: '#fef9c3', fin: '#b45309', shape: 'dragon', struggle: 2.75, mark: 'sparkle', note: 'Solid gold, or so they say.' },
 ];
 
 export function speciesById(id) {
@@ -60,11 +72,13 @@ export const BAIT_RARITY_MULT = {
  * Roll which species bites. `baitId` is plain/sesame/matcha, `castFar` is
  * 0 (close) to 1 (far edge of the rod's reach). Returns a species object.
  */
-export function rollFish(random, baitId, castFar) {
+export function rollFish(random, baitId, castFar, golden = false) {
   const mult = BAIT_RARITY_MULT[baitId] ?? BAIT_RARITY_MULT.plain;
   const weights = RARITIES.map((rarity) => {
     let w = BASE_RARITY_WEIGHTS[rarity] * mult[rarity];
     if (rarity !== 'Common' && rarity !== 'Uncommon') w *= 1 + 0.25 * castFar;
+    // Golden Hour: rare fish rise — Rare+ weights double, Common halves.
+    if (golden) w *= rarity === 'Common' ? 0.5 : rarity === 'Uncommon' ? 1 : 2;
     return w;
   });
   const total = weights.reduce((a, b) => a + b, 0);
@@ -84,6 +98,14 @@ export function rollFish(random, baitId, castFar) {
 /** Roll a catch weight (kg) inside the species' range. */
 export function rollWeight(random, species) {
   return random.range(species.weightMin, species.weightMax);
+}
+
+/**
+ * Golden Hour bonus: +50% of the weight-settled base value, booked as its
+ * own line in the split so the codex base price never disagrees with the log.
+ */
+export function goldenBonus(baseValue) {
+  return Math.round(baseValue * 0.5);
 }
 
 /**

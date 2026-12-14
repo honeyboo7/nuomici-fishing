@@ -2,8 +2,8 @@
 // the bobber, the tension bar, the side panel (log / codex / shop) and every
 // overlay. One job: paint what the state says is there.
 import { VIEW_WIDTH, VIEW_HEIGHT, PANEL_X, PANEL_WIDTH, WATER_TOP, BOAT_X, BOAT_Y, ROD_TIP_X, ROD_TIP_Y, PALETTE } from './config.js';
-import { PHASE_TITLE, PHASE_IDLE, PHASE_CASTING, PHASE_WAITING, PHASE_BITE, PHASE_FIGHT, PHASE_CAUGHT, PHASE_PAUSED, currentRod } from './state.js';
-import { SPECIES, RARITY_COLORS } from './fish.js';
+import { PHASE_TITLE, PHASE_IDLE, PHASE_CASTING, PHASE_WAITING, PHASE_BITE, PHASE_FIGHT, PHASE_CAUGHT, PHASE_PAUSED, currentRod, isGolden, goldenLeft } from './state.js';
+import { SPECIES, RARITIES, RARITY_COLORS } from './fish.js';
 import { tensionZone, tensionZoneLabel } from './tension.js';
 import { BAITS, RODS, shopCatalogue, nextGearHint } from './shop.js';
 import { codexCount, codexTotal } from './codex.js';
@@ -158,7 +158,7 @@ export function drawFish(ctx, species, x, y, scale, angle = 0, flip = false, alp
     ctx.fill();
   }
 
-  // Pattern marks: every one of the 24 species carries one.
+  // Pattern marks: every one of the 36 species carries one.
   if (species.mark === 'bands') {
     ctx.fillStyle = species.fin;
     ctx.globalAlpha = alpha * 0.55;
@@ -212,6 +212,7 @@ export function createRenderer(canvas) {
     const chips = [
       `${SPECIES.length} SPECIES`, '5 RARITIES', `${BAITS.length} BAITS`,
       `${RODS.length} RODS`, `CODEX ${codexCount(game.codex)}/${codexTotal()}`,
+      `★ STREAK x${game.streak}`,
     ];
     let x = 16;
     ctx.font = '800 13px system-ui, Arial, sans-serif';
@@ -261,15 +262,25 @@ export function createRenderer(canvas) {
   }
 
   function drawSky(game) {
+    const golden = isGolden(game);
     const g = ctx.createLinearGradient(0, 0, 0, WATER_TOP);
-    g.addColorStop(0, PALETTE.skyTop);
-    g.addColorStop(0.45, PALETTE.skyMid);
-    g.addColorStop(0.8, PALETTE.skyLow);
-    g.addColorStop(1, PALETTE.horizon);
+    if (golden) {
+      // Golden Hour: brighter and warmer than dusk, not a yellow filter —
+      // the whole sky lifts toward amber and the horizon goes near-white.
+      g.addColorStop(0, '#6e2a72');
+      g.addColorStop(0.4, '#c94f6d');
+      g.addColorStop(0.75, '#ff9a3d');
+      g.addColorStop(1, '#ffe9a8');
+    } else {
+      g.addColorStop(0, PALETTE.skyTop);
+      g.addColorStop(0.45, PALETTE.skyMid);
+      g.addColorStop(0.8, PALETTE.skyLow);
+      g.addColorStop(1, PALETTE.horizon);
+    }
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, PANEL_X, WATER_TOP);
-    // Early stars.
-    ctx.fillStyle = 'rgba(255,246,236,0.8)';
+    // Early stars (washed out while Golden Hour burns).
+    ctx.fillStyle = golden ? 'rgba(255,246,236,0.25)' : 'rgba(255,246,236,0.8)';
     const starSpots = [[80, 60], [220, 40], [420, 80], [560, 36], [760, 70], [860, 44], [330, 120], [700, 110]];
     for (const [sx, sy] of starSpots) {
       ctx.beginPath();
@@ -277,15 +288,16 @@ export function createRenderer(canvas) {
       ctx.fill();
     }
     // Low sun with glow.
-    const glow = ctx.createRadialGradient(640, 232, 10, 640, 232, 150);
-    glow.addColorStop(0, 'rgba(255,215,106,0.85)');
-    glow.addColorStop(0.4, 'rgba(255,158,94,0.35)');
+    const glowR = golden ? 230 : 150;
+    const glow = ctx.createRadialGradient(640, 232, 10, 640, 232, glowR);
+    glow.addColorStop(0, golden ? 'rgba(255,233,168,0.98)' : 'rgba(255,215,106,0.85)');
+    glow.addColorStop(0.4, golden ? 'rgba(255,180,60,0.55)' : 'rgba(255,158,94,0.35)');
     glow.addColorStop(1, 'rgba(255,158,94,0)');
     ctx.fillStyle = glow;
-    ctx.fillRect(460, 60, 360, 340);
-    ctx.fillStyle = PALETTE.sun;
+    ctx.fillRect(640 - glowR, 232 - glowR, glowR * 2, glowR * 2);
+    ctx.fillStyle = golden ? '#fff3c4' : PALETTE.sun;
     ctx.beginPath();
-    ctx.arc(640, 232, 46, 0, Math.PI * 2);
+    ctx.arc(640, 232, golden ? 56 : 46, 0, Math.PI * 2);
     ctx.fill();
     // Distant hills.
     ctx.fillStyle = '#3a2350';
@@ -324,17 +336,18 @@ export function createRenderer(canvas) {
   }
 
   function drawWater(game) {
+    const golden = isGolden(game);
     const g = ctx.createLinearGradient(0, WATER_TOP, 0, VIEW_HEIGHT);
-    g.addColorStop(0, PALETTE.waterTop);
-    g.addColorStop(1, PALETTE.waterDeep);
+    g.addColorStop(0, golden ? '#e08a52' : PALETTE.waterTop);
+    g.addColorStop(1, golden ? '#5e2f63' : PALETTE.waterDeep);
     ctx.fillStyle = g;
     ctx.fillRect(0, WATER_TOP, PANEL_X, VIEW_HEIGHT - WATER_TOP);
-    // Sun reflection column.
-    ctx.fillStyle = 'rgba(255,215,106,0.35)';
+    // Sun reflection column (wider and brighter in Golden Hour).
+    ctx.fillStyle = golden ? 'rgba(255,233,168,0.65)' : 'rgba(255,215,106,0.35)';
     for (let i = 0; i < 9; i += 1) {
       const ry = WATER_TOP + 14 + i * 34;
       const wob = Math.sin(game.time * 1.4 + i * 1.7) * 10;
-      const w = 90 - i * 6;
+      const w = (golden ? 150 : 90) - i * (golden ? 10 : 6);
       ctx.fillRect(640 - w / 2 + wob, ry, w, 5);
     }
     // Shimmer strokes.
@@ -349,6 +362,16 @@ export function createRenderer(canvas) {
       ctx.moveTo(560 + off, sy + 20);
       ctx.lineTo(880 + off, sy + 20);
       ctx.stroke();
+    }
+    if (golden) {
+      // Gold sparkles dancing on the whole surface.
+      ctx.fillStyle = 'rgba(255,233,168,0.9)';
+      for (let i = 0; i < 42; i += 1) {
+        const sx = 30 + ((i * 197 + Math.floor(game.time * 3) * 61) % 860);
+        const sy = WATER_TOP + 16 + ((i * 89) % 290);
+        const tw = 1.4 + ((i * 7) % 3);
+        ctx.beginPath(); ctx.arc(sx, sy, tw, 0, Math.PI * 2); ctx.fill();
+      }
     }
     // Lantern reflections + lily pads.
     ctx.fillStyle = 'rgba(255,179,71,0.4)';
@@ -654,6 +677,29 @@ export function createRenderer(canvas) {
     }
   }
 
+  // Golden Hour banner: real countdown from the game clock, always on
+  // screen while the window is open so the state is screenshot-visible.
+  function drawGoldenBanner(game) {
+    if (!isGolden(game) || game.phase === PHASE_TITLE) return;
+    const left = Math.ceil(goldenLeft(game));
+    const label = `★ GOLDEN HOUR — RARE BITES UP · +50% BONUS · ${left}s`;
+    ctx.font = '900 17px system-ui, Arial, sans-serif';
+    const w = ctx.measureText(label).width + 44;
+    const x = (PANEL_X - w) / 2;
+    const grad = ctx.createLinearGradient(x, 0, x + w, 0);
+    grad.addColorStop(0, '#b45309'); grad.addColorStop(0.5, '#f59e0b'); grad.addColorStop(1, '#b45309');
+    ctx.fillStyle = grad;
+    rr(ctx, x, 54, w, 36, 18); ctx.fill();
+    ctx.strokeStyle = '#ffe9a8'; ctx.lineWidth = 2;
+    rr(ctx, x, 54, w, 36, 18); ctx.stroke();
+    text(ctx, label, PANEL_X / 2, 73, 17, '#fff6ec', 900, 'center');
+    // Countdown bar under the pill.
+    ctx.fillStyle = 'rgba(36,26,61,0.7)';
+    rr(ctx, x + 14, 94, w - 28, 6, 3); ctx.fill();
+    ctx.fillStyle = '#ffd34d';
+    rr(ctx, x + 14, 94, (w - 28) * Math.min(1, goldenLeft(game) / 30), 6, 3); ctx.fill();
+  }
+
   function drawToast(game) {
     if (!game.toast || game.time > game.toast.until) return;
     ctx.font = '700 18px system-ui, Arial, sans-serif';
@@ -734,12 +780,18 @@ export function createRenderer(canvas) {
       ctx.fillStyle = '#33254f';
       rr(ctx, px, y, PANEL_WIDTH - 36, 34, 8);
       ctx.fill();
-      ctx.fillStyle = RARITY_COLORS[entry.rarity] ?? '#9fb7c9';
+      ctx.fillStyle = RARITY_COLORS[entry.rarity] ?? '#ffd34d';
       ctx.beginPath();
       ctx.arc(px + 14, y + 17, 5, 0, Math.PI * 2);
       ctx.fill();
-      text(ctx, entry.name, px + 28, y + 17, 14, PALETTE.panelInk, 700);
-      text(ctx, `${entry.weight.toFixed(1)} kg`, px + 190, y + 17, 13, PALETTE.panelMuted, 600);
+      text(ctx, entry.name, px + 28, y + 17, 14, entry.speciesId ? PALETTE.panelInk : PALETTE.gold, 700);
+      if (!entry.speciesId) {
+        text(ctx, '★ trophy', px + 190, y + 17, 13, PALETTE.gold, 700);
+      } else if (entry.goldenBonus > 0) {
+        text(ctx, `${entry.weight.toFixed(1)} kg ★+$${entry.goldenBonus}`, px + 176, y + 17, 12, '#ffe9a8', 700);
+      } else {
+        text(ctx, `${entry.weight.toFixed(1)} kg`, px + 190, y + 17, 13, PALETTE.panelMuted, 600);
+      }
       text(ctx, `+$${entry.value}`, px + PANEL_WIDTH - 48, y + 17, 14, PALETTE.gold, 800, 'right');
       y += 40;
     }
@@ -759,39 +811,46 @@ export function createRenderer(canvas) {
     const nextTarget = [...SPECIES].sort((a, b) => order[a.rarity] - order[b.rarity] || a.price - b.price)
       .find((sp) => !game.codex.caught.has(sp.id));
     text(ctx, nextTarget ? `NEXT TARGET  ${nextTarget.name} (${nextTarget.rarity} · base $${nextTarget.price})` : 'NEXT TARGET  Codex complete!', px + 14, sy + 90, 12, PALETTE.gold, 700);
-    text(ctx, '24 species · 5 rarities · 3 baits · 3 rods', px + 14, sy + 116, 12, PALETTE.panelMuted, 700);
-    text(ctx, `Rod: ${currentRod(game).name} · Bait: ${BAITS.find((b) => b.id === game.selectedBait).name}`, px + 14, sy + 134, 11, PALETTE.panelMuted, 600);
+    text(ctx, `${SPECIES.length} species · 5 rarities · 3 baits · 3 rods`, px + 14, sy + 116, 12, PALETTE.panelMuted, 700);
+    text(ctx, `★ Streak x${game.streak} (best x${game.bestStreak}) · ${isGolden(game) ? `GOLDEN ${Math.ceil(goldenLeft(game))}s left` : 'Golden every 5th catch'}`, px + 14, sy + 134, 11, isGolden(game) ? PALETTE.gold : PALETTE.panelMuted, 700);
   }
 
   function drawCodexTab(game, px) {
-    text(ctx, `Codex — ${codexCount(game.codex)} / ${codexTotal()} found`, px, 122, 15, PALETTE.panelInk, 800);
-    text(ctx, `$${game.money}`, px + PANEL_WIDTH - 36, 122, 15, PALETTE.gold, 900, 'right');
+    text(ctx, `Codex — ${codexCount(game.codex)} / ${codexTotal()} found`, px, 118, 15, PALETTE.panelInk, 800);
+    text(ctx, `$${game.money}`, px + PANEL_WIDTH - 36, 118, 15, PALETTE.gold, 900, 'right');
+    // Rarity composition, counted from the data: 8/8/8/7/5 = 36.
+    const composition = RARITIES
+      .map((r) => `${SPECIES.filter((sp) => sp.rarity === r).length} ${r}`)
+      .join(' · ');
+    text(ctx, composition, px, 136, 11, PALETTE.panelMuted, 700);
     const order = { Common: 0, Uncommon: 1, Rare: 2, Epic: 3, Legendary: 4 };
     const sorted = [...SPECIES].sort((a, b) => order[a.rarity] - order[b.rarity] || a.price - b.price);
-    const cols = 3;
-    const cardW = (PANEL_WIDTH - 36 - (cols - 1) * 8) / cols;
-    const cardH = 62;
-    const startY = 140;
+    const cols = 4;
+    const cardW = (PANEL_WIDTH - 36 - (cols - 1) * 6) / cols;
+    const cardH = 52;
+    const startY = 146;
     sorted.forEach((species, i) => {
       const col = i % cols;
       const row = Math.floor(i / cols);
-      const cx = px + col * (cardW + 8);
-      const cy = startY + row * (cardH + 6);
+      const cx = px + col * (cardW + 6);
+      const cy = startY + row * (cardH + 5);
       const unlocked = game.codex.caught.has(species.id);
       ctx.fillStyle = unlocked ? '#3a2a5e' : '#2a1f45';
-      rr(ctx, cx, cy, cardW, cardH, 9); ctx.fill();
+      rr(ctx, cx, cy, cardW, cardH, 8); ctx.fill();
       ctx.fillStyle = RARITY_COLORS[species.rarity];
-      rr(ctx, cx, cy, cardW, 5, 3); ctx.fill();
-      drawFish(ctx, species, cx + cardW / 2, cy + 24, 0.5, 0, false, unlocked ? 1 : 0.16);
+      rr(ctx, cx, cy, cardW, 4, 2); ctx.fill();
+      drawFish(ctx, species, cx + cardW / 2, cy + 17, 0.38, 0, false, unlocked ? 1 : 0.16);
       if (unlocked) {
-        text(ctx, species.name, cx + cardW / 2, cy + 44, 10, PALETTE.panelInk, 800, 'center');
-        text(ctx, `${species.rarity} · $${species.price} base`, cx + cardW / 2, cy + 56, 8.5, RARITY_COLORS[species.rarity], 700, 'center');
+        const nameSize = species.name.length > 14 ? 7.5 : 8.5;
+        text(ctx, species.name, cx + cardW / 2, cy + 34, nameSize, PALETTE.panelInk, 800, 'center');
+        text(ctx, `${species.rarity} · $${species.price} base`, cx + cardW / 2, cy + 45, 8, RARITY_COLORS[species.rarity], 700, 'center');
       } else {
-        text(ctx, '???', cx + cardW / 2, cy + 44, 11, PALETTE.panelMuted, 800, 'center');
-        text(ctx, `${species.rarity} · $???`, cx + cardW / 2, cy + 56, 9, PALETTE.panelMuted, 600, 'center');
+        text(ctx, '???', cx + cardW / 2, cy + 34, 10, PALETTE.panelMuted, 800, 'center');
+        text(ctx, `${species.rarity} · $???`, cx + cardW / 2, cy + 45, 8, PALETTE.panelMuted, 600, 'center');
       }
     });
-    text(ctx, 'base prices shown · catch pays by weight', px, 700, 12, PALETTE.panelMuted, 700);
+    text(ctx, 'base prices shown · catch pays by weight', px, 676, 11, PALETTE.panelMuted, 700);
+    text(ctx, '★ Golden Hour: +50% bonus, rare bites up', px, 694, 11, PALETTE.gold, 700);
   }
 
   function drawShopTab(game, px) {
@@ -868,11 +927,11 @@ export function createRenderer(canvas) {
     ctx.fillRect(0, 0, PANEL_X, VIEW_HEIGHT);
     text(ctx, 'NUOMICI', PANEL_X / 2, 168, 76, PALETTE.pink, 900, 'center');
     text(ctx, 'FISHING', PANEL_X / 2, 248, 76, '#fff6ec', 900, 'center');
-    text(ctx, '24 species · 5 rarities · 3 baits · 3 rods', PANEL_X / 2, 306, 20, PALETTE.gold, 800, 'center');
+    text(ctx, `${SPECIES.length} species · 5 rarities · Golden Hour · streaks`, PANEL_X / 2, 306, 20, PALETTE.gold, 800, 'center');
     const cardW = 560;
     const cardX = (PANEL_X - cardW) / 2;
     ctx.fillStyle = 'rgba(36,26,61,0.85)';
-    rr(ctx, cardX, 344, cardW, 196, 16);
+    rr(ctx, cardX, 336, cardW, 212, 16);
     ctx.fill();
     const lines = [
       'CLICK the water or press SPACE to cast.',
@@ -881,10 +940,11 @@ export function createRenderer(canvas) {
       'TOO LOOSE slips off · PERFECT reels steady ·',
       'the DANGER edge reels fastest — but the line snaps!',
       'Rare fish lunge ← → : hold A / D to follow them.',
-      'Catch 24 species for the codex. Buy bait & rods in SHOP.',
+      'Every 5th catch opens GOLDEN HOUR: rare bites up, +50% bonus!',
+      'Catch streaks pay trophies. Fill the 36-species codex!',
     ];
     lines.forEach((line, i) => {
-      text(ctx, line, PANEL_X / 2, 372 + i * 24, 15, PALETTE.cream, 600, 'center');
+      text(ctx, line, PANEL_X / 2, 362 + i * 24, 15, PALETTE.cream, 600, 'center');
     });
     const pulse = 0.65 + 0.35 * Math.sin(game.time * 3);
     ctx.globalAlpha = pulse;
@@ -910,6 +970,7 @@ export function createRenderer(canvas) {
       drawReeds(VIEW_HEIGHT, false);
       drawReeds(VIEW_HEIGHT, true);
       drawStatsStrip(game);
+      drawGoldenBanner(game);
       drawSplashes(game);
       drawCatchJump(game);
       drawFightHud(game);

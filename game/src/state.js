@@ -4,12 +4,13 @@
 import {
   BOAT_X, BOAT_Y, ROD_TIP_X, ROD_TIP_Y, CAST_MIN_X, CAST_MAX_X, CAST_MIN_Y,
   CAST_MAX_Y, CAST_TIME, BITE_WINDOW, BITE_WAIT_MIN, BITE_WAIT_MAX,
-  CATCH_SHOW_TIME, START_MONEY,
+  CATCH_SHOW_TIME, START_MONEY, GOLDEN_EVERY_CATCHES, GOLDEN_DURATION,
+  STREAK_BONUSES,
 } from './config.js';
-import { rollFish, rollWeight, catchValue } from './fish.js';
+import { rollFish, rollWeight, catchValue, goldenBonus } from './fish.js';
 import { createFight, updateFight } from './reel.js';
 import { baitById, rodById, shopCatalogue } from './shop.js';
-import { createLogbook, recordLogbookCatch } from './logbook.js';
+import { createLogbook, recordLogbookCatch, recordLogbookBonus } from './logbook.js';
 import { createCodex, unlockCodex } from './codex.js';
 import { createSound } from './sound.js';
 
@@ -53,6 +54,9 @@ export function createGame(random) {
     banner: null,
     shotBanner: null,
     reelTickTimer: 0,
+    streak: 0,
+    bestStreak: 0,
+    goldenUntil: 0,
     shadows: [
       { x: 500, y: 560, speed: 14, size: 0.8, dir: 1, speciesId: 'pink-carp' },
       { x: 700, y: 600, speed: 10, size: 1.0, dir: -1, speciesId: 'golden-koi' },
@@ -80,11 +84,31 @@ export function startGame(game) {
   game.splashes = [];
   game.toast = null;
   game.banner = null;
+  game.shotBanner = null;
+  game.streak = 0;
+  game.bestStreak = 0;
+  game.goldenUntil = 0;
+  game.time = 0;
   game.phase = PHASE_IDLE;
 }
 
 export function currentRod(game) {
   return rodById(game.rodId);
+}
+
+/** Is the Golden Hour window open right now? */
+export function isGolden(game) {
+  return game.time < game.goldenUntil;
+}
+
+/** Seconds left in the Golden Hour window (0 when closed). */
+export function goldenLeft(game) {
+  return Math.max(0, game.goldenUntil - game.time);
+}
+
+/** A snapped line or a slipped hook ends the catch streak. */
+export function breakStreak(game) {
+  game.streak = 0;
 }
 
 export function setBanner(game, title, sub, seconds) {
@@ -124,8 +148,11 @@ export function castLine(game, x, y) {
 /** A fish has found the bait: the "!" window opens. Called by the bite
  * timer in live play and directly by the screenshot stager. */
 export function triggerBite(game) {
-  const species = rollFish(game.random, game.castBait, game.castFar);
-  game.pendingFish = { species, weight: rollWeight(game.random, species) };
+  // Golden state locks at the bite: the window ending mid-fight does not
+  // take the bonus (or the rare weights) away from a hooked fish.
+  const golden = isGolden(game);
+  const species = rollFish(game.random, game.castBait, game.castFar, golden);
+  game.pendingFish = { species, weight: rollWeight(game.random, species), golden };
   game.biteTimer = BITE_WINDOW;
   game.phase = PHASE_BITE;
   game.sound.bite();
@@ -143,29 +170,58 @@ export function hookFish(game, speciesOverride = null) {
     ? rollWeight(game.random, species)
     : game.pendingFish.weight;
   game.fight = createFight(species, weight, game.random);
+  game.fight.golden = game.pendingFish.golden ?? false;
   game.pendingFish = null;
   game.phase = PHASE_FIGHT;
   game.sound.click();
   return true;
 }
 
-/** Book one real catch: money, log and codex all move in this one place. */
+/** Book one real catch: money, log and codex all move in this one place.
+ * The fish pays its weight-settled base value plus, in Golden Hour, a
+ * +50% bonus booked as a split line; streak milestones pay their own
+ * trophy bonus line; every 5th catch opens the next Golden Hour. */
 export function recordCatch(game, fight) {
-  const value = catchValue(fight.species, fight.weight);
+  const baseValue = catchValue(fight.species, fight.weight);
+  const bonus = fight.golden ? goldenBonus(baseValue) : 0;
+  const value = baseValue + bonus;
   game.money += value;
-  recordLogbookCatch(game.logbook, fight.species, fight.weight, value);
+  recordLogbookCatch(game.logbook, fight.species, fight.weight, value, { baseValue, goldenBonus: bonus });
   unlockCodex(game.codex, fight.species.id);
-  game.catchInfo = { species: fight.species, weight: fight.weight, value };
+  game.streak += 1;
+  game.bestStreak = Math.max(game.bestStreak, game.streak);
+  const streakBonus = STREAK_BONUSES[game.streak] ?? 0;
+  if (streakBonus > 0) {
+    game.money += streakBonus;
+    recordLogbookBonus(game.logbook, `Streak x${game.streak} bonus`, streakBonus);
+  }
+  game.catchInfo = {
+    species: fight.species, weight: fight.weight, value,
+    baseValue, goldenBonus: bonus, streak: game.streak, streakBonus,
+  };
   game.catchT = 0;
   game.floaters.push({
     x: game.bobber.x, y: game.bobber.y - 30,
     text: `+$${value}`, color: '#ffd34d', t: 0, life: 1.6,
   });
+  if (bonus > 0) {
+    game.floaters.push({
+      x: game.bobber.x, y: game.bobber.y - 66,
+      text: `+$${bonus} Golden`, color: '#ffe9a8', t: 0, life: 1.6,
+    });
+  }
   spawnSplash(game, game.bobber.x, game.bobber.y, 26);
-  setBanner(game, `CAUGHT! ${fight.species.name.toUpperCase()}`, `${fight.weight.toFixed(1)} kg  ·  +$${value}`, 1.9);
+  const split = bonus > 0 ? `  ($${baseValue} + $${bonus} Golden)` : '';
+  setBanner(game, `CAUGHT! ${fight.species.name.toUpperCase()}`,
+    `${fight.weight.toFixed(1)} kg  ·  +$${value}${split}`, 1.9);
   game.phase = PHASE_CAUGHT;
   game.sound.catchFish();
   game.sound.coin();
+  // Every 5th catch opens Golden Hour for the next 30 seconds.
+  if (game.logbook.count % GOLDEN_EVERY_CATCHES === 0) {
+    game.goldenUntil = game.time + GOLDEN_DURATION;
+    // No toast: the golden banner pill with its countdown is the signal.
+  }
 }
 
 function spawnSplash(game, x, y, count) {
@@ -315,12 +371,14 @@ export function updateGame(game, dt, input) {
       game.fight = null;
       recordCatch(game, fight);
     } else if (result === 'snapped') {
-      setToast(game, 'The line snapped!');
+      breakStreak(game);
+      setToast(game, 'The line snapped! Streak lost.');
       game.sound.snap();
       game.fight = null;
       game.phase = PHASE_IDLE;
     } else if (result === 'escaped') {
-      setToast(game, 'It slipped off the hook…');
+      breakStreak(game);
+      setToast(game, 'It slipped off the hook… Streak lost.');
       game.sound.escape();
       game.fight = null;
       game.phase = PHASE_IDLE;
