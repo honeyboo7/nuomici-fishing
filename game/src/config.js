@@ -7,10 +7,10 @@ export const VIEW_HEIGHT = 720;
 export const PANEL_X = 920;
 export const PANEL_WIDTH = 360;
 export const WATER_TOP = 400;
-export const BOAT_X = 300;
+export const BOAT_X = 272;
 export const BOAT_Y = 452;
-export const ROD_TIP_X = 352;
-export const ROD_TIP_Y = 372;
+export const ROD_TIP_X = 396;
+export const ROD_TIP_Y = 338;
 
 // Cast limits: the bobber must land in open water, inside the rod's reach.
 export const CAST_MIN_X = 400;

@@ -3,7 +3,7 @@
 // game moves between title, idle, casting, waiting, bite, fight, caught and
 // paused.
 //
-// ?seed=N fixes the fish rolls. ?shot=cast|bite|fight|catch (with &seed=N)
+// ?seed=N fixes the fish rolls. ?shot=fight|bite|catch|codex (with &seed=N)
 // stages that scene instead of running the loop, paints it twice and sets
 // window.__shotReady for a screenshot.
 import { createRandom } from './random.js';
@@ -20,6 +20,7 @@ import {
 } from './input.js';
 import { createRenderer } from './render.js';
 import { stageShot } from './shots.js';
+import { SPECIES, RARITIES } from './fish.js';
 import { PANEL_X } from './config.js';
 
 const MAX_FRAME = 0.25;
@@ -34,7 +35,7 @@ const status = document.getElementById('status');
 const game = createGame(createRandom(seed));
 const renderer = createRenderer(canvas);
 
-window.__game = { game, seed };
+window.__game = { game, seed, speciesCount: SPECIES.length, rarityCount: RARITIES.length };
 
 function runShot(name) {
   const scene = stageShot(name, game);

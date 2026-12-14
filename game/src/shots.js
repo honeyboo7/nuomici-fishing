@@ -1,4 +1,4 @@
-// Nuomici Fishing — the screenshot scenes behind ?shot=cast|bite|fight|catch.
+// Nuomici Fishing — the screenshot scenes behind ?shot=fight|bite|catch|codex.
 // Each one plays the real rules forward from a fresh day, steered by an
 // autopilot (cast, hook, reel with the same hold/release inputs a player
 // uses), so every frame is what a real game looks like and the same seed
@@ -40,38 +40,74 @@ function castAndSettle(game, x = 620, y = 520) {
 /**
  * Play one whole real catch: cast, bite, hook, reel until the fish is in
  * the basket, and let the catch card finish. Money, log and codex move
- * through the same functions live play uses.
+ * through the same functions live play uses. `speciesOverride` only
+ * guarantees which species bites for the catch frame (live play is always
+ * random); `stopAtCaught` freezes the catch card mid-celebration.
  */
-function autoCatch(game) {
+function autoCatch(game, speciesOverride = null, stopAtCaught = false) {
   if (!castAndSettle(game)) return false;
   triggerBite(game);
-  if (!hookFish(game)) return false;
+  if (!hookFish(game, speciesOverride)) return false;
   if (!stepUntil(game, (g) => g.phase === PHASE_CAUGHT, 3600)) return false;
-  stepUntil(game, (g) => g.phase === PHASE_IDLE, 600);
+  if (stopAtCaught) {
+    stepUntil(game, (g) => g.catchT >= 0.5, 120);
+  } else {
+    stepUntil(game, (g) => g.phase === PHASE_IDLE, 600);
+  }
   return true;
 }
 
 /**
+ * The shared opening of the screenshot timeline: three real catches
+ * banked (Sapphire Gourami, Mochi Minnow, Dusk Guppy at seed 11), so
+ * fight, bite, catch and codex all continue from the same day and the
+ * codex count only ever rises across the four frames (3 → 3 → 4 → 11).
+ */
+function bankTimelinePrefix(game) {
+  for (let i = 0; i < 3; i += 1) {
+    if (!autoCatch(game)) break;
+  }
+}
+
+/**
  * Set `game` to the named scene and return the screen to draw over it.
- * cast: line out, bobber settled, waiting for a bite.
- * bite: a fish just bit — the "!" window is open.
- * fight: three real catches already banked (log + money show it), now a
+ * fight: the shared three-catch prefix banked (log + money show it), now a
  *   rare Sakura Trout mid-fight with tension parked on the danger edge.
- * catch: a real catch just landed — fish mid-jump, +$ floater, log updated.
+ * bite: the same prefix, then a fish just bit — "!" window open.
+ * catch: the same prefix, then an Ember Salmon lands as the fourth catch
+ *   and fourth codex species — fish mid-jump, +$ floater, log updated.
+ * codex: the same prefix and Ember Salmon, then real catches played until
+ *   at least 11 of 24 species are unlocked, then the codex card wall
+ *   (money = $20 + today's real total value).
  */
 export function stageShot(name, game) {
   startGame(game);
   if (name === 'bite') {
+    bankTimelinePrefix(game);
     castAndSettle(game);
     triggerBite(game);
     return { screen: PHASE_BITE };
   }
-  if (name === 'fight') {
-    // Bank three real catches first, so the log count and today's value in
-    // the frame come from real accounting, not typed-in numbers.
-    for (let i = 0; i < 3; i += 1) {
+  if (name === 'codex') {
+    bankTimelinePrefix(game);
+    autoCatch(game, speciesById('ember-salmon'));
+    let guard = 0;
+    while (game.codex.caught.size < 11 && guard < 48) {
+      guard += 1;
       if (!autoCatch(game)) break;
     }
+    castAndSettle(game);
+    game.panelTab = 'codex';
+    game.shotBanner = {
+      title: '24 SPECIES TO FIND.',
+      sub: `5 RARITIES · CODEX ${game.codex.caught.size}/24 · $${game.logbook.totalValue} EARNED TODAY`,
+    };
+    return { screen: PHASE_WAITING };
+  }
+  if (name === 'fight') {
+    // Bank the shared three-catch prefix first, so the log count and
+    // today's value in the frame come from real accounting.
+    bankTimelinePrefix(game);
     // Now a rare fish, fought for real until the tension sits on the
     // danger edge (82-88%) with the reel part-way in.
     castAndSettle(game);
@@ -87,25 +123,19 @@ export function stageShot(name, game) {
     }
     game.shotBanner = {
       title: 'EVERY FISH FIGHTS BACK.',
-      sub: 'MASTER THE TENSION. REEL IN THE RARE.',
+      sub: 'MASTER THE TENSION. 24 SPECIES. 5 RARITIES.',
     };
     return { screen: PHASE_FIGHT };
   }
   if (name === 'catch') {
-    autoCatch(game);
-    // Re-run the catch card so the frame shows it mid-celebration: the
-    // autoCatch above already finished one, so play one more and stop
-    // half a second into the jump.
-    if (game.phase === PHASE_IDLE) {
-      castAndSettle(game);
-      triggerBite(game);
-      hookFish(game);
-      stepUntil(game, (g) => g.phase === PHASE_CAUGHT, 3600);
-    }
-    stepUntil(game, (g) => g.catchT >= 0.5, 120);
+    // Same day as fight/bite: the three banked catches, then the Ember
+    // Salmon lands as catch four and codex species four — the count
+    // rises 3 → 4 instead of restarting from a separate staging.
+    bankTimelinePrefix(game);
+    autoCatch(game, speciesById('ember-salmon'), true);
     return { screen: PHASE_CAUGHT };
   }
-  // cast (default): line out, bobber settled, waiting for a bite.
+  // Default: line out, bobber settled, waiting for a bite.
   castAndSettle(game);
   return { screen: PHASE_WAITING };
 }
